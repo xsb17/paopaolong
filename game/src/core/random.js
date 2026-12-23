@@ -1,4 +1,4 @@
-// Deterministic seeded PRNG (Mulberry32) so gameplay and showcase captures are reproducible.
+// Deterministic seeded PRNG (Mulberry32) for reproducible runs and screenshot staging.
 
 export function createRng(seed = 1) {
   let state = (seed >>> 0) || 1;
@@ -18,9 +18,6 @@ export function createRng(seed = 1) {
     },
     range(min, max) {
       return min + this.next() * (max - min);
-    },
-    getState() {
-      return state;
     },
   };
 }

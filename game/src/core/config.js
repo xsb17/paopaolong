@@ -1,7 +1,7 @@
-// Core layout, palette, physics, special-orb, and scoring constants for HELIOS 9000.
+// Core layout, jewel palette, physics, special-orb, boss, and scoring constants for HELIOS 9000.
 
 export const GAME_TITLE = 'HELIOS 9000';
-export const GAME_SUBTITLE = 'SOLAR OBSERVATORY ARCADE';
+export const GAME_SUBTITLE = 'SOLAR OBSERVATORY CAMPAIGN';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 720;
@@ -33,7 +33,7 @@ export const MAX_AIM_ANGLE = -0.16;
 export const AIM_KEY_SPEED = 1.95;
 export const AIM_MICRO_SCALE = 0.32;
 
-export const SHOT_SPEED = 1260;
+export const SHOT_SPEED = 1280;
 export const SHOT_COLLIDE_R = CELL_R * 0.87;
 export const AIM_COLLIDE_R = CELL_R * 0.87;
 export const FIXED_DT = 1 / 60;
@@ -46,27 +46,28 @@ export const OVERDRIVE_DURATION = 8.0;
 export const OVERDRIVE_MAX = 100;
 export const SPECIAL_MAX = 100;
 
-export const STORAGE_KEY_BEST = 'helios_9000_best_score_v1';
+export const STORAGE_KEY_BEST = 'helios_9000_best_v2';
 
-// Color orb kinds: high saturation glass jewels with distinct inner emblems.
+// High-saturation stained-glass orb palette with distinct inner colorblind-safe emblems.
 export const ORB_COLORS = [
-  { id: 0, name: 'Ruby',    main: '#ff495c', light: '#ffc2c8', dark: '#8d1127', rim: '#ff8e98', glyph: 'sun' },
-  { id: 1, name: 'Topaz',   main: '#ffb82e', light: '#fff0ad', dark: '#945100', rim: '#ffd978', glyph: 'star' },
-  { id: 2, name: 'Jade',    main: '#24df90', light: '#baffdf', dark: '#096944', rim: '#78f5be', glyph: 'leaf' },
-  { id: 3, name: 'Azure',   main: '#2db5ff', light: '#c4ecff', dark: '#0a4f96', rim: '#82d4ff', glyph: 'wave' },
-  { id: 4, name: 'Iris',    main: '#b66bff', light: '#e8d1ff', dark: '#541b96', rim: '#d2a6ff', glyph: 'hex' },
-  { id: 5, name: 'Opal',    main: '#ff6cd4', light: '#ffd4f3', dark: '#8e146e', rim: '#ffa6e6', glyph: 'petal' },
+  { id: 0, name: 'Ruby',  main: '#ff4757', light: '#ffc8ce', dark: '#8c0f24', rim: '#ff96a0', glyph: 'sun' },
+  { id: 1, name: 'Topaz', main: '#ffb627', light: '#fff2b0', dark: '#965200', rim: '#ffda78', glyph: 'star' },
+  { id: 2, name: 'Jade',  main: '#1fd988', light: '#b8ffe0', dark: '#086b44', rim: '#74f5bc', glyph: 'leaf' },
+  { id: 3, name: 'Azure', main: '#29b2ff', light: '#c4ecff', dark: '#0a4e96', rim: '#82d4ff', glyph: 'wave' },
+  { id: 4, name: 'Iris',  main: '#b064ff', light: '#e8d1ff', dark: '#521a94', rim: '#d0a3ff', glyph: 'hex' },
+  { id: 5, name: 'Opal',  main: '#ff66cf', light: '#ffd4f2', dark: '#8c126a', rim: '#ffa3e2', glyph: 'petal' },
 ];
 
-// Non-color board hazard / bounty node types.
+// Board node kinds.
 export const CELL_NORMAL = 'normal';
-export const CELL_FROST = 'frost';       // 2-hit ice shell; pops after cracking
-export const CELL_STONE = 'stone';       // unmatchable anchor; drop or blast to clear
-export const CELL_VOLATILE = 'volatile'; // adjacent pop triggers 2-hex chain blast; direct hit heats & risks scorch
-export const CELL_CROWN = 'crown';       // high-value bounty target (+500 & +40 charge)
-export const CELL_PRISM = 'prism';       // hit converts neighbors to active shot color
+export const CELL_FROST = 'frost';
+export const CELL_STONE = 'stone';
+export const CELL_VOLATILE = 'volatile';
+export const CELL_CROWN = 'crown';
+export const CELL_PRISM = 'prism';
+export const CELL_BOSS = 'boss'; // Armored boss weak-point seal (must be blasted, lasered, or neighbor-popped)
 
-// Tactical player special orbs (keybinds 1-4) with explicit risk-reward trade-offs.
+// Tactical special orbs (keys 1-4) with explicit risk-reward trade-offs.
 export const SPECIALS = {
   bomb: {
     id: 'bomb',
@@ -74,10 +75,10 @@ export const SPECIALS = {
     name: 'Solar Bomb',
     short: 'BOMB',
     cost: 35,
-    color: '#ff6b2b',
+    color: '#e85d1a',
     glow: '#ffd085',
     blastRadius: CELL_DX * 2.25,
-    reward: 'Blasts Stone & Frost',
+    reward: 'Blasts Stone, Frost & Seals',
     risk: 'No chain bonus on blast',
   },
   laser: {
@@ -86,10 +87,10 @@ export const SPECIALS = {
     name: 'Helios Laser',
     short: 'LASER',
     cost: 45,
-    color: '#4cf0ff',
-    glow: '#c9fcff',
+    color: '#0e9ab8',
+    glow: '#b8fbff',
     maxHits: 6,
-    reward: 'Slices up to 6 + 1 bounce',
+    reward: 'Pierces 6 orbs + 1 bounce',
     risk: 'High cost if angled wide',
   },
   prism: {
@@ -98,7 +99,7 @@ export const SPECIALS = {
     name: 'Prism Orb',
     short: 'PRISM',
     cost: 40,
-    color: '#ffe07d',
+    color: '#d49a12',
     glow: '#ffffff',
     reward: 'Pops all touching colors',
     risk: 'Weak vs Stone & Frost',
@@ -109,9 +110,9 @@ export const SPECIALS = {
     name: 'Cryo Lock',
     short: 'CRYO',
     cost: 30,
-    color: '#73d8ff',
+    color: '#2c8fc9',
     glow: '#d8f6ff',
-    reward: 'Freezes press + 3-bounce aim',
+    reward: 'Freezes press + 3-bounce sight',
     risk: '0 burst pts — delays offense',
   },
 };
@@ -120,12 +121,14 @@ export const SPECIAL_ORDER = ['bomb', 'laser', 'prism', 'cryo'];
 
 export const SCORE = {
   popBase: 60,
-  dropBase: 90,
-  bankBonusPerBounce: 0.75, // +75% per wall bounce (up to +150% double bank)
+  dropBase: 95,
+  bankBonusPerBounce: 0.75,
   crownBonus: 500,
   volatileBonus: 180,
-  stageClearBase: 1200,
-  unusedPressShotBonus: 120,
+  bossSealBonus: 1200,
+  bossClearBonus: 2500,
+  stageClearBase: 1100,
+  unusedPressShotBonus: 110,
   overdriveMultiplier: 2,
 };
 
@@ -135,7 +138,25 @@ export const CHARGE = {
   perBank: 9,
   perCrown: 40,
   perVolatile: 14,
+  perBossSeal: 28,
   overdrivePerPop: 4.2,
   overdrivePerDrop: 3.4,
   overdrivePerBank: 12,
+};
+
+// Warm alabaster parchment & sapphire stained-glass theme tokens.
+export const THEME = {
+  ivoryTop: '#f6eedc',
+  ivoryBot: '#e5d5b4',
+  ink: '#24180d',
+  inkMuted: '#634d34',
+  brass: '#b8832e',
+  brassBright: '#e8bf68',
+  brassDark: '#6e4918',
+  chamberTop: '#102840',
+  chamberMid: '#183a58',
+  chamberBot: '#292c38',
+  good: '#0f7c54',
+  risk: '#ad3529',
+  accent: '#15729e',
 };

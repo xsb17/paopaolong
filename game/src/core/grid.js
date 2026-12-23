@@ -1,11 +1,11 @@
-// Staggered hexagonal grid coordinate math, connectivity BFS, match detection, and drop search.
+// Staggered hexagonal grid math, match flood-fill, floating avalanche search, and objective counts.
 
 import {
+  CELL_BOSS,
   CELL_CROWN,
   CELL_DX,
   CELL_DY,
   CELL_FROST,
-  CELL_NORMAL,
   CELL_R,
   CELL_STONE,
   CHAMBER_X,
@@ -19,11 +19,6 @@ export function rowCols(row) {
 
 export function cellKey(row, col) {
   return `${row},${col}`;
-}
-
-export function parseKey(key) {
-  const comma = key.indexOf(',');
-  return [Number(key.slice(0, comma)), Number(key.slice(comma + 1))];
 }
 
 /** Convert hex cell (row, col) to canvas pixel center for current ceilingY. */
@@ -41,22 +36,13 @@ export function isValidCell(row, col) {
 
 /** Return up to 6 adjacent hex coordinates around (row, col). */
 export function neighborsOf(row, col) {
-  const even = row % 2 === 0;
-  const deltas = even
-    ? [
-        [0, -1], [0, 1],
-        [-1, -1], [-1, 0],
-        [1, -1], [1, 0],
-      ]
-    : [
-        [0, -1], [0, 1],
-        [-1, 0], [-1, 1],
-        [1, 0], [1, 1],
-      ];
+  const d = row % 2 === 0
+    ? [[0, -1], [0, 1], [-1, -1], [-1, 0], [1, -1], [1, 0]]
+    : [[0, -1], [0, 1], [-1, 0], [-1, 1], [1, 0], [1, 1]];
   const out = [];
-  for (let i = 0; i < deltas.length; i++) {
-    const r = row + deltas[i][0];
-    const c = col + deltas[i][1];
+  for (let i = 0; i < d.length; i++) {
+    const r = row + d[i][0];
+    const c = col + d[i][1];
     if (isValidCell(r, c)) out.push([r, c]);
   }
   return out;
@@ -67,7 +53,6 @@ export function worldToNearestEmptyCell(x, y, ceilingY, gridMap, preferRowHint =
   const approxRow = Math.round((y - ceilingY - CELL_R) / CELL_DY);
   let best = null;
   let bestDist = Infinity;
-
   for (let r = Math.max(0, approxRow - 2); r <= Math.min(MAX_ROWS - 1, approxRow + 2); r++) {
     const limit = rowCols(r);
     const offset = r % 2 === 0 ? CELL_R : CELL_DX;
@@ -75,9 +60,7 @@ export function worldToNearestEmptyCell(x, y, ceilingY, gridMap, preferRowHint =
     for (let c = Math.max(0, approxCol - 2); c <= Math.min(limit - 1, approxCol + 2); c++) {
       if (gridMap.has(cellKey(r, c))) continue;
       const pos = cellToWorld(r, c, ceilingY);
-      const dx = pos.x - x;
-      const dy = pos.y - y;
-      let d2 = dx * dx + dy * dy;
+      let d2 = (pos.x - x) ** 2 + (pos.y - y) ** 2;
       if (preferRowHint === 0 && r === 0) d2 *= 0.65;
       if (d2 < bestDist) {
         bestDist = d2;
@@ -88,22 +71,23 @@ export function worldToNearestEmptyCell(x, y, ceilingY, gridMap, preferRowHint =
   return best;
 }
 
+export function isMatchable(cell, color) {
+  if (cell.color !== color) return false;
+  return cell.type !== CELL_STONE && cell.type !== CELL_FROST && cell.type !== CELL_CROWN && cell.type !== CELL_BOSS;
+}
+
 /** Flood-fill same-color matchable orbs starting from (row, col). */
 export function findColorCluster(gridMap, startRow, startCol, targetColor) {
   if (targetColor < 0) return [];
-  const startKey = cellKey(startRow, startCol);
-  const visited = new Set([startKey]);
+  const visited = new Set([cellKey(startRow, startCol)]);
   const queue = [[startRow, startCol]];
   const cluster = [];
-
   while (queue.length > 0) {
     const [r, c] = queue.shift();
     const cell = gridMap.get(cellKey(r, c));
     if (!cell || !isMatchable(cell, targetColor)) continue;
     cluster.push(cell);
-    const adj = neighborsOf(r, c);
-    for (let i = 0; i < adj.length; i++) {
-      const [nr, nc] = adj[i];
+    for (const [nr, nc] of neighborsOf(r, c)) {
       const nk = cellKey(nr, nc);
       if (visited.has(nk)) continue;
       const next = gridMap.get(nk);
@@ -116,19 +100,10 @@ export function findColorCluster(gridMap, startRow, startCol, targetColor) {
   return cluster;
 }
 
-export function isMatchable(cell, color) {
-  if (cell.color !== color) return false;
-  if (cell.type === CELL_STONE || cell.type === CELL_FROST || cell.type === CELL_CROWN) {
-    return false;
-  }
-  return true;
-}
-
 /** Identify every occupied cell no longer anchored to ceiling row 0. */
 export function findFloatingCells(gridMap) {
   const anchored = new Set();
   const queue = [];
-
   for (const cell of gridMap.values()) {
     if (cell.row === 0) {
       const k = cellKey(cell.row, cell.col);
@@ -136,12 +111,9 @@ export function findFloatingCells(gridMap) {
       queue.push([cell.row, cell.col]);
     }
   }
-
   while (queue.length > 0) {
     const [r, c] = queue.shift();
-    const adj = neighborsOf(r, c);
-    for (let i = 0; i < adj.length; i++) {
-      const [nr, nc] = adj[i];
+    for (const [nr, nc] of neighborsOf(r, c)) {
       const nk = cellKey(nr, nc);
       if (!anchored.has(nk) && gridMap.has(nk)) {
         anchored.add(nk);
@@ -149,7 +121,6 @@ export function findFloatingCells(gridMap) {
       }
     }
   }
-
   const floating = [];
   for (const [k, cell] of gridMap.entries()) {
     if (!anchored.has(k)) floating.push(cell);
@@ -157,7 +128,6 @@ export function findFloatingCells(gridMap) {
   return floating;
 }
 
-/** Compute the lowest occupied pixel Y edge in the chamber. */
 export function lowestOrbY(gridMap, ceilingY) {
   let maxY = ceilingY;
   for (const cell of gridMap.values()) {
@@ -167,18 +137,14 @@ export function lowestOrbY(gridMap, ceilingY) {
   return maxY;
 }
 
-/** Gather all distinct standard colors still alive on the board (for fair smart queuing). */
 export function remainingColors(gridMap) {
   const colors = new Set();
   for (const cell of gridMap.values()) {
-    if (cell.color >= 0 && cell.type !== CELL_STONE) {
-      colors.add(cell.color);
-    }
+    if (cell.color >= 0 && cell.type !== CELL_STONE && cell.type !== CELL_BOSS) colors.add(cell.color);
   }
   return [...colors];
 }
 
-/** Count objective orbs (everything except unmatchable Stone anchors). */
 export function countRemovableOrbs(gridMap) {
   let count = 0;
   for (const cell of gridMap.values()) {
@@ -187,25 +153,10 @@ export function countRemovableOrbs(gridMap) {
   return count;
 }
 
-/** Collect cells adjacent to any cell in the given list. */
-export function uniqueNeighbors(gridMap, cells) {
-  const seen = new Set(cells.map((c) => cellKey(c.row, c.col)));
-  const out = [];
-  for (let i = 0; i < cells.length; i++) {
-    const adj = neighborsOf(cells[i].row, cells[i].col);
-    for (let j = 0; j < adj.length; j++) {
-      const k = cellKey(adj[j][0], adj[j][1]);
-      if (seen.has(k)) continue;
-      const nb = gridMap.get(k);
-      if (nb) {
-        seen.add(k);
-        out.push(nb);
-      }
-    }
+export function countBossSeals(gridMap) {
+  let count = 0;
+  for (const cell of gridMap.values()) {
+    if (cell.type === CELL_BOSS) count++;
   }
-  return out;
-}
-
-export function isNormalColorOrb(cell) {
-  return cell.type === CELL_NORMAL;
+  return count;
 }

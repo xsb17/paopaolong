@@ -2,6 +2,6 @@
 
 # HELIOS 9000
 
-Original offline browser bubble-shooter arcade game: brass orrery observatory, glass gem bubbles, bank-shot aiming with bounce prediction, risk-reward ball types and tactical weapons, Campaign (5 levels) + Endless, synthesized Web Audio sound effects. Zero external resources.
+Original offline browser bubble-shooter arcade game: brass orrery observatory, glass gem bubbles, bank-shot aiming with bounce prediction, risk-reward ball types and tactical weapons, Campaign (9 chambers, 2 observatory bosses, 9 trade-off relics) + Endless, synthesized Web Audio sound effects. Zero external resources.
 
 Play locally: `node serve.ts` then open http://127.0.0.1:8080

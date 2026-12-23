@@ -1,8 +1,15 @@
-// Bootstrap module for HELIOS 9000.
-// Wires simulation world, procedural audio hooks, sprite cache, layered renderer, input, and showcase mode.
+// Bootstrap module for HELIOS 9000 v2.
+// Connects modular core/, audio/, render/, and ui/ subsystems into an offline 60fps canvas game.
 
-import { FIXED_DT, GAME_TITLE, VIEW_H, VIEW_W } from './config.js';
-import { createRng } from './random.js';
+import { FIXED_DT, GAME_TITLE, VIEW_H, VIEW_W } from './core/config.js';
+import { createRng } from './core/random.js';
+import './core/grid.js';
+import './core/physics.js';
+import './core/powerups.js';
+import './core/relics.js';
+import './core/levels.js';
+import { createWorld, stepWorld } from './core/world.js';
+import { stageShot } from './core/shots.js';
 import {
   playAvalancheDropSound,
   playBombExplosionSound,
@@ -23,18 +30,15 @@ import {
   playUiClick,
   playVolatileIgniteSound,
   playWallBounceSound,
-} from './audio.js';
-import './levels.js';
-import './grid.js';
-import './physics.js';
-import './powerups.js';
-import './particles.js';
-import { createWorld, stepWorld } from './world.js';
-import { createSpriteCache } from './sprites.js';
-import { renderFrame } from './renderer.js';
-import './screens.js';
-import { attachInput } from './input.js';
-import { stageShot } from './shots.js';
+} from './audio/audio.js';
+import './audio/music.js';
+import './render/feel.js';
+import './render/particles.js';
+import { createSpriteCache } from './render/sprites.js';
+import { renderFrame } from './render/renderer.js';
+import './ui/hud.js';
+import './ui/screens.js';
+import { attachInput } from './ui/input.js';
 
 const canvas = document.getElementById('game');
 const statusEl = document.getElementById('status');
@@ -70,15 +74,11 @@ const initialSeed = shotParam ? seedParam : ((Date.now() & 0xffffff) || createRn
 const sprites = createSpriteCache();
 const world = createWorld(initialSeed, audioHooks);
 let hitboxes = [];
-let dpr = 1;
-let scale = 1;
-let offsetX = 0;
-let offsetY = 0;
+let dpr = 1, scale = 1, offsetX = 0, offsetY = 0;
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const w = window.innerWidth, h = window.innerHeight;
   canvas.width = Math.max(1, Math.floor(w * dpr));
   canvas.height = Math.max(1, Math.floor(h * dpr));
   scale = Math.min(w / VIEW_W, h / VIEW_H);
@@ -88,7 +88,7 @@ function resize() {
 
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#091827';
+  ctx.fillStyle = '#cfba90';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   ctx.save();
   ctx.translate(offsetX, offsetY);
@@ -99,41 +99,29 @@ function draw() {
 
 function announce() {
   if (!statusEl) return;
-  statusEl.textContent = `${GAME_TITLE} — ${world.screen} — Stage ${world.stageIndex}, Score ${world.score}`;
+  statusEl.textContent = `${GAME_TITLE} — ${world.screen} — Chamber ${world.stageIndex}, Score ${world.score}`;
 }
 
-window.addEventListener('resize', () => {
-  resize();
-  draw();
-});
+window.addEventListener('resize', () => { resize(); draw(); });
 resize();
-
 const input = attachInput(canvas, world, () => hitboxes, announce);
 
 if (shotParam) {
-  // Deterministic screenshot capture mode: render exact seeded scene immediately and keep crisp.
   stageShot(shotParam, world, seedParam);
   draw();
   announce();
 } else {
-  let last = performance.now();
-  let accumulator = 0;
-  let lastScreen = world.screen;
-
+  let last = performance.now(), acc = 0, lastScreen = world.screen;
   const frame = (now) => {
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-    last = now;
-    accumulator += dt;
-    while (accumulator >= FIXED_DT) {
+    last = now; acc += dt;
+    while (acc >= FIXED_DT) {
       input.stepKeys(FIXED_DT);
       stepWorld(world, FIXED_DT);
-      accumulator -= FIXED_DT;
+      acc -= FIXED_DT;
     }
     draw();
-    if (world.screen !== lastScreen) {
-      lastScreen = world.screen;
-      announce();
-    }
+    if (world.screen !== lastScreen) { lastScreen = world.screen; announce(); }
     requestAnimationFrame(frame);
   };
   announce();
